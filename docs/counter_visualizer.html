@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>4-Bit Synchronous Counter Visualizer</title>
+  <style>
+    :root {
+      --background: #ffffff;
+      --card: #f8fafc;
+      --card-border: #e2e8f0;
+      --border: #cbd5e1;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #0284c7;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0f172a;
+        --card: #1e293b;
+        --card-border: #334155;
+        --border: #475569;
+        --foreground: #f8fafc;
+        --muted-foreground: #94a3b8;
+        --primary: #60a5fa;
+        --primary-foreground: #0f172a;
+        --success: #4ade80;
+        --warning: #fbbf24;
+        --error: #f87171;
+        --chart-1: #38bdf8;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 4px 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      margin: 0 0 16px 0;
+      font-size: 13px;
+      color: var(--muted-foreground);
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--card-border);
+      font-size: 12px;
+    }
+
+    .controls, .status {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      color: var(--foreground);
+      font-size: 12px;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    button:hover { opacity: 0.88; }
+    button:active { transform: scale(0.97); }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+      font-weight: 600;
+      padding: 6px 12px;
+    }
+
+    .badge {
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--background);
+      border: 1px solid var(--card-border);
+      font-weight: 600;
+    }
+
+    .scroll-x {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+    }
+
+    .wave-section {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--card-border);
+    }
+
+    .wave-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      margin-bottom: 6px;
+    }
+
+    .notes {
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--muted-foreground);
+    }
+
+    .notes ul {
+      margin: 6px 0 0 18px;
+      padding: 0;
+    }
+
+    .notes li { margin-bottom: 4px; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--foreground);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>4-Bit Synchronous Counter (<code>week1/counter.v</code>)</h1>
+    <p class="subtitle">Toggle <code>rst</code> and <code>ce</code>, then click <strong>Tick Clock (↑)</strong> to watch the mux path, flip-flop latch, and waveform update.</p>
+
+    <div class="panel">
+      <div class="toolbar">
+        <div class="controls">
+          <button id="btn-rst" class="mono">rst = <strong id="lbl-rst">0</strong></button>
+          <button id="btn-ce" class="mono">ce = <strong id="lbl-ce">1</strong></button>
+          <button id="btn-tick" class="btn-primary">Tick Clock (↑)</button>
+          <button id="btn-auto">Auto</button>
+          <button id="btn-reset">Clear</button>
+        </div>
+        <div class="status mono" style="color: var(--muted-foreground);">
+          <span>q = <strong id="hdr-hex" style="color: var(--foreground);">4'h0</strong> (<span id="hdr-bin">0000</span>)</span>
+          <span id="hdr-mode" class="badge">COUNT +1</span>
+        </div>
+      </div>
+
+      <div class="scroll-x">
+        <svg id="circuit" viewBox="0 0 680 186" style="min-width: 540px;" role="img" aria-label="4-bit synchronous counter schematic">
+          <defs>
+            <marker id="arr-dim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" />
+            </marker>
+            <marker id="arr-act" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
+            </marker>
+          </defs>
+
+          <!-- Feedback loop from Q back to Adder and CE Mux (0) -->
+          <path id="w-fb-main" d="M 595 86 L 635 86 L 635 168 L 42 168 L 42 74 L 78 74" fill="none" stroke="var(--muted-foreground)" stroke-width="2" marker-end="url(#arr-dim)" />
+          <path id="w-fb-hold" d="M 160 168 L 160 112 L 210 112" fill="none" stroke="var(--muted-foreground)" stroke-width="2" marker-end="url(#arr-dim)" />
+          <circle cx="160" cy="168" r="3" fill="var(--muted-foreground)" />
+
+          <!-- Adder (+1) block -->
+          <rect x="82" y="48" width="76" height="52" rx="8" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="120" y="70" text-anchor="middle" font-size="13" font-weight="600" fill="var(--foreground)">+ 1</text>
+          <text id="svg-add-val" x="120" y="88" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--muted-foreground)">→ 4'h1</text>
+
+          <!-- Wire: Adder -> CE Mux (1) -->
+          <path id="w-add-ce" d="M 158 74 L 210 74" fill="none" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arr-act)" />
+
+          <!-- CE Mux -->
+          <polygon points="214,54 274,66 274,120 214,132" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="242" y="89" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">MUX</text>
+          <text x="242" y="105" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">ce</text>
+          <text x="223" y="78" font-size="12" font-family="monospace" fill="var(--muted-foreground)">1</text>
+          <text x="223" y="116" font-size="12" font-family="monospace" fill="var(--muted-foreground)">0</text>
+          <line x1="244" y1="24" x2="244" y2="58" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="3 2" />
+          <text id="svg-ce-lbl" x="244" y="18" text-anchor="middle" font-size="12" font-family="monospace" font-weight="600" fill="var(--primary)">ce=1</text>
+
+          <!-- Wire: CE Mux -> RST Mux (0) -->
+          <path id="w-ce-rst" d="M 274 93 L 346 93" fill="none" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arr-act)" />
+
+          <!-- Constant 4'h0 into RST Mux (1) -->
+          <text x="306" y="64" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--muted-foreground)">4'h0</text>
+          <path id="w-zero-rst" d="M 326 60 L 346 60" fill="none" stroke="var(--muted-foreground)" stroke-width="2" marker-end="url(#arr-dim)" />
+
+          <!-- RST Mux -->
+          <polygon points="350,42 410,54 410,108 350,120" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+          <text x="378" y="77" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">MUX</text>
+          <text x="378" y="93" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">rst</text>
+          <text x="359" y="65" font-size="12" font-family="monospace" fill="var(--muted-foreground)">1</text>
+          <text x="359" y="98" font-size="12" font-family="monospace" fill="var(--muted-foreground)">0</text>
+          <line x1="380" y1="24" x2="380" y2="46" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="3 2" />
+          <text id="svg-rst-lbl" x="380" y="18" text-anchor="middle" font-size="12" font-family="monospace" font-weight="600" fill="var(--muted-foreground)">rst=0</text>
+
+          <!-- Wire: RST Mux -> DFF (next_q) -->
+          <path id="w-rst-dff" d="M 410 81 L 474 81" fill="none" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arr-act)" />
+          <text id="svg-next-val" x="442" y="72" text-anchor="middle" font-size="12" font-family="monospace" font-weight="600" fill="var(--primary)">4'h1</text>
+
+          <!-- 4-bit D Flip-Flop (q) -->
+          <rect id="dff-box" x="478" y="38" width="118" height="96" rx="8" fill="var(--background)" stroke="var(--primary)" stroke-width="2" />
+          <text x="537" y="57" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">4-bit Flip-Flop</text>
+          <text id="svg-q-hex" x="537" y="88" text-anchor="middle" font-size="22" font-family="monospace" font-weight="700" fill="var(--foreground)">4'h0</text>
+          <text id="svg-q-bin" x="537" y="109" text-anchor="middle" font-size="12" font-family="monospace" fill="var(--muted-foreground)">0000 (0)</text>
+          <polygon points="478,116 490,122 478,128" fill="none" stroke="var(--foreground)" stroke-width="1.5" />
+          <text x="466" y="126" text-anchor="end" font-size="12" font-family="monospace" fill="var(--muted-foreground)">clk ↑</text>
+
+          <!-- Output label -->
+          <text x="652" y="90" text-anchor="middle" font-size="13" font-family="monospace" font-weight="700" fill="var(--foreground)">q</text>
+        </svg>
+      </div>
+
+      <div class="wave-section">
+        <div class="wave-header">
+          <span>Mini-Waveform (last 10 clock ticks)</span>
+          <span class="mono">cycle <span id="lbl-cycle">0</span></span>
+        </div>
+        <div class="scroll-x">
+          <svg id="wave" viewBox="0 0 680 104" style="min-width: 500px;" class="mono"></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <ul>
+        <li>Changing <code>rst</code> or <code>ce</code> updates the wire <strong>waiting</strong> at the flip-flop input, but <code>q</code> only changes on <strong>Tick Clock (↑)</strong>.</li>
+        <li>Because the <code>rst</code> mux is closest to the flip-flop, <code>rst = 1</code> always beats <code>ce = 1</code>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    let q = 0;
+    let rst = 0;
+    let ce = 1;
+    let cycle = 0;
+    let autoTimer = null;
+    let history = [{ rst: 1, ce: 0, q: 0 }];
+
+    const btnRst = document.getElementById('btn-rst');
+    const btnCe = document.getElementById('btn-ce');
+    const btnTick = document.getElementById('btn-tick');
+    const btnAuto = document.getElementById('btn-auto');
+    const btnReset = document.getElementById('btn-reset');
+
+    function hex4(v) { return "4'h" + (v & 0xf).toString(16).toUpperCase(); }
+    function bin4(v) { return (v & 0xf).toString(2).padStart(4, '0'); }
+
+    function setWire(id, active) {
+      const el = document.getElementById(id);
+      el.setAttribute('stroke', active ? 'var(--primary)' : 'var(--muted-foreground)');
+      el.setAttribute('stroke-width', active ? '2.5' : '1.5');
+      el.setAttribute('stroke-opacity', active ? '1' : '0.45');
+      if (el.getAttribute('marker-end')) {
+        el.setAttribute('marker-end', active ? 'url(#arr-act)' : 'url(#arr-dim)');
+      }
+    }
+
+    function render() {
+      const inc = (q + 1) & 0xf;
+      const nextQ = rst ? 0 : (ce ? inc : q);
+
+      document.getElementById('lbl-rst').textContent = rst;
+      document.getElementById('lbl-ce').textContent = ce;
+      btnRst.style.borderColor = rst ? 'var(--error)' : 'var(--border)';
+      btnRst.style.color = rst ? 'var(--error)' : 'var(--foreground)';
+      btnCe.style.borderColor = ce ? 'var(--success)' : 'var(--border)';
+      btnCe.style.color = ce ? 'var(--success)' : 'var(--foreground)';
+
+      document.getElementById('hdr-hex').textContent = hex4(q);
+      document.getElementById('hdr-bin').textContent = bin4(q);
+      const modeEl = document.getElementById('hdr-mode');
+      if (rst) {
+        modeEl.textContent = 'RESET → 0';
+        modeEl.style.color = 'var(--error)';
+      } else if (ce) {
+        modeEl.textContent = q === 15 ? 'ROLLOVER F → 0' : 'COUNT +1';
+        modeEl.style.color = 'var(--success)';
+      } else {
+        modeEl.textContent = 'HOLD (ce=0)';
+        modeEl.style.color = 'var(--warning)';
+      }
+
+      document.getElementById('svg-add-val').textContent = '→ ' + hex4(inc);
+      document.getElementById('svg-next-val').textContent = hex4(nextQ);
+      document.getElementById('svg-q-hex').textContent = hex4(q);
+      document.getElementById('svg-q-bin').textContent = `${bin4(q)} (${q})`;
+      document.getElementById('svg-rst-lbl').textContent = `rst=${rst}`;
+      document.getElementById('svg-rst-lbl').setAttribute('fill', rst ? 'var(--error)' : 'var(--muted-foreground)');
+      document.getElementById('svg-ce-lbl').textContent = `ce=${ce}`;
+      document.getElementById('svg-ce-lbl').setAttribute('fill', (!rst && ce) ? 'var(--success)' : 'var(--muted-foreground)');
+
+      setWire('w-zero-rst', rst === 1);
+      setWire('w-ce-rst', rst === 0);
+      setWire('w-add-ce', rst === 0 && ce === 1);
+      setWire('w-fb-hold', rst === 0 && ce === 0);
+      setWire('w-fb-main', rst === 0);
+      setWire('w-rst-dff', true);
+
+      document.getElementById('lbl-cycle').textContent = cycle;
+      renderWave();
+    }
+
+    function renderWave() {
+      const svg = document.getElementById('wave');
+      const cols = 10;
+      const x0 = 56;
+      const cw = (680 - x0 - 12) / cols;
+      const slice = history.slice(-cols);
+
+      let out = '';
+      const rows = [
+        { name: 'clk', y: 18 },
+        { name: 'rst', y: 42 },
+        { name: 'ce',  y: 66 },
+        { name: 'q',   y: 92 }
+      ];
+      rows.forEach(r => {
+        out += `<text x="6" y="${r.y + 4}" font-size="12" fill="var(--muted-foreground)">${r.name}</text>`;
+      });
+
+      let clkPath = '';
+      let rstPath = '';
+      let cePath = '';
+
+      slice.forEach((pt, i) => {
+        const x = x0 + i * cw;
+        const mid = x + cw * 0.5;
+        const xEnd = x + cw;
+
+        out += `<line x1="${x}" y1="6" x2="${x}" y2="100" stroke="var(--card-border)" stroke-width="1" stroke-dasharray="2 2" />`;
+        clkPath += `${i === 0 ? 'M' : 'L'} ${x} 24 L ${x} 10 L ${mid} 10 L ${mid} 24 L ${xEnd} 24 `;
+
+        const ry = pt.rst ? 34 : 46;
+        const cy = pt.ce ? 58 : 70;
+        rstPath += `${i === 0 ? 'M' : 'L'} ${x} ${ry} L ${xEnd} ${ry} `;
+        cePath  += `${i === 0 ? 'M' : 'L'} ${x} ${cy} L ${xEnd} ${cy} `;
+
+        out += `<rect x="${x + 2}" y="79" width="${cw - 4}" height="20" rx="4" fill="var(--background)" stroke="var(--primary)" stroke-width="1.2" />`;
+        out += `<text x="${x + cw / 2}" y="93" text-anchor="middle" font-size="12" font-weight="600" fill="var(--foreground)">${pt.q.toString(16).toUpperCase()}</text>`;
+      });
+
+      out += `<path d="${clkPath}" fill="none" stroke="var(--chart-1)" stroke-width="1.8" />`;
+      out += `<path d="${rstPath}" fill="none" stroke="var(--error)" stroke-width="1.8" />`;
+      out += `<path d="${cePath}" fill="none" stroke="var(--success)" stroke-width="1.8" />`;
+      svg.innerHTML = out;
+    }
+
+    function tick() {
+      if (rst) { q = 0; }
+      else if (ce) { q = (q + 1) & 0xf; }
+      cycle += 1;
+      history.push({ rst, ce, q });
+      if (history.length > 30) history.shift();
+
+      const box = document.getElementById('dff-box');
+      box.setAttribute('stroke-width', '3.5');
+      setTimeout(() => box.setAttribute('stroke-width', '2'), 140);
+      render();
+    }
+
+    btnRst.addEventListener('click', () => { rst = rst ? 0 : 1; render(); });
+    btnCe.addEventListener('click', () => { ce = ce ? 0 : 1; render(); });
+    btnTick.addEventListener('click', tick);
+    btnAuto.addEventListener('click', () => {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        btnAuto.textContent = 'Auto';
+      } else {
+        btnAuto.textContent = 'Pause';
+        autoTimer = setInterval(tick, 650);
+      }
+    });
+    btnReset.addEventListener('click', () => {
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; btnAuto.textContent = 'Auto'; }
+      q = 0; rst = 0; ce = 1; cycle = 0;
+      history = [{ rst: 1, ce: 0, q: 0 }];
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

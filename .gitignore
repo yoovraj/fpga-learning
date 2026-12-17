@@ -1,0 +1,10 @@
+# Simulation & build artifacts
+**/build/
+*.vvp
+*.vcd
+*.fst
+*.ghw
+
+# OS & local machine settings
+.DS_Store
+.vscode/settings.json
